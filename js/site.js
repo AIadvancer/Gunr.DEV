@@ -348,7 +348,7 @@
     var portrait = window.innerWidth / window.innerHeight < 0.8;
     if (!w || w.getAttribute("data-field") === "hero") {
       // The name fills the free band between the kicker line and the hero footer.
-      var H = Math.max(1, $("#field").clientHeight), k = $("#hero-kicker"), f = $(".hero-foot");
+      var fc = $("#field"), H = (fc && fc.clientHeight) || window.innerHeight || 1, k = $("#hero-kicker"), f = $(".hero-foot");
       var a = k.offsetTop + k.offsetHeight + H * 0.035, b = Math.max(f.offsetTop - H * 0.045, a + 40);
       return { lines: heroLines(), lay: { cy: (a + b) / 2 / H, fitW: portrait ? 0.88 : 0.8, fitH: (b - a) / H, maxCap: portrait ? 0.3 : 0.46, gap: 0.18 } };
     }
@@ -453,7 +453,7 @@
     if (!firstFrame) {
       firstFrame = true;
       // A slow start may already have shown the plain headline: bring the field back.
-      if (root.classList.contains("no-field")) { root.classList.remove("no-field"); field.setVisible(true); update(); }
+      if (root.classList.contains("no-field")) { root.classList.remove("no-field"); field.setVisible(true); applyTarget(); update(); }
       root.classList.add("has-field");
       showStatus();
     }
@@ -474,9 +474,10 @@
   var firstFrame = false;
   // No WebGL2 / Worker, a crashed worker, a lost context or no frame in time: show the plain headline.
   // The network could not run at all: show the plain headline instead.
-  function fieldFailed(why) {
+  function fieldFailed(why, soft) {
     root.classList.remove("has-field"); root.classList.add("no-field");
-    if (field) field.setVisible(false);
+    // A slow start keeps training in the background, so a late first frame can still win.
+    if (field && !soft) field.setVisible(false);
     showStatus(why);
   }
   // ?debug shows what the field is running on (renderer, trainer and any fallbacks).
@@ -504,7 +505,7 @@
     showStatus();
     // The real <h1> stays visible until the first frame arrives. If none has come
     // after a while, show the plain headline; a late frame still brings the field back.
-    setTimeout(function () { if (!firstFrame) fieldFailed("no frame yet"); }, 9000);
+    setTimeout(function () { if (!firstFrame) fieldFailed("no frame yet", true); }, 9000);
     field.setTheme(fieldTheme(), true);
     activeWin = wins[0] || null;
     applyTarget();
