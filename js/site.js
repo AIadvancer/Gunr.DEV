@@ -354,10 +354,84 @@
     }
     return { lines: [w.getAttribute("data-field")], lay: portrait ? { cy: 0.46, fitW: 0.82, maxCap: 0.3 } : { cy: 0.47, fitW: 0.62, maxCap: 0.46 } };
   }
+  var customDrawing = null;   // a visitor's sketch, learned in the hero instead of the name
   function applyTarget() {
     if (!field) return;
+    if (customDrawing && (!activeWin || activeWin === wins[0])) { field.setDrawing(customDrawing); return; }
     var t = targetFor(activeWin);
     field.setText(t.lines, t.lay);
+  }
+
+  /* ---- "Draw something": the network learns a visitor's sketch ---------------------- */
+  function bindSketch(reset) {
+    var btn = $("#draw-btn"), box = $("#sketch");
+    if (!btn || !box) return;
+    var cv = $("canvas", box), learn = $("#sketch-learn"), clear = $("#sketch-clear"), cancel = $("#sketch-cancel");
+    var g = cv.getContext("2d"), strokes = [], cur = null, open = false;
+    function size() {
+      var r = cv.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
+      g.setTransform(d, 0, 0, d, 0, 0);
+      paint();
+    }
+    function paint() {
+      var r = cv.getBoundingClientRect();
+      g.clearRect(0, 0, r.width, r.height);
+      g.lineCap = "round"; g.lineJoin = "round";
+      g.lineWidth = Math.max(6, Math.min(r.width, r.height) * 0.05);
+      g.strokeStyle = getComputedStyle(root).getPropertyValue("--accent").trim() || "#ff5a1f";
+      strokes.forEach(function (st) {
+        g.beginPath();
+        g.moveTo(st[0][0] * r.width, st[0][1] * r.height);
+        if (st.length === 1) g.lineTo(st[0][0] * r.width + 0.1, st[0][1] * r.height);
+        for (var k = 1; k < st.length; k++) g.lineTo(st[k][0] * r.width, st[k][1] * r.height);
+        g.stroke();
+      });
+      learn.disabled = !strokes.length;
+    }
+    function pt(e) { var r = cv.getBoundingClientRect(); return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]; }
+    function show(on) {
+      open = on;
+      box.hidden = !on;
+      root.classList.toggle("is-sketching", on);
+      btn.setAttribute("aria-expanded", String(on));
+      if (lenis) { if (on) lenis.stop(); else lenis.start(); }
+      if (on) { strokes = []; size(); (COARSE ? learn : cancel).focus({ preventScroll: true }); }
+      else btn.focus({ preventScroll: true });
+    }
+    btn.addEventListener("click", function () {
+      if (window.scrollY > 4) window.scrollTo(0, 0);
+      show(true);
+      toast("Draw anything — the network will learn it");
+    });
+    cv.addEventListener("pointerdown", function (e) {
+      e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+      cur = [pt(e)]; strokes.push(cur); paint();
+    });
+    cv.addEventListener("pointermove", function (e) {
+      if (!cur) return;
+      var p = pt(e), q = cur[cur.length - 1], r = cv.getBoundingClientRect();
+      if (Math.abs(p[0] - q[0]) * r.width + Math.abs(p[1] - q[1]) * r.height < 3) return;
+      cur.push(p);
+      if (cur.length > 600) cur = null;   // keep strokes light
+      paint();
+    });
+    var end = function () { cur = null; };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+    clear.addEventListener("click", function () { strokes = []; paint(); });
+    cancel.addEventListener("click", function () { show(false); });
+    learn.addEventListener("click", function () {
+      if (!strokes.length) return;
+      // The sketch pad covers the field canvas exactly, so its 0..1 coordinates carry over.
+      customDrawing = strokes.map(function (s) { return s.slice(); });
+      custom = null; reset.hidden = false;
+      activeWin = wins[0]; applyTarget();
+      show(false);
+      toast("Learning your drawing …");
+    });
+    doc.addEventListener("keydown", function (e) { if (open && e.key === "Escape") show(false); });
+    window.addEventListener("resize", function () { if (open) size(); });
   }
   function drawSpark() {
     var c = hud.spark; if (!c || !c.getContext || !hist.length) return;
@@ -376,7 +450,13 @@
     g.stroke();
   }
   function onStats(s) {
-    if (!firstFrame) { firstFrame = true; root.classList.add("has-field"); }
+    if (!firstFrame) {
+      firstFrame = true;
+      // A slow start may already have shown the plain headline: bring the field back.
+      if (root.classList.contains("no-field")) { root.classList.remove("no-field"); field.setVisible(true); update(); }
+      root.classList.add("has-field");
+      showStatus();
+    }
     var training = s.state === "training";
     if (s.state !== lastState) {
       lastState = s.state;
@@ -393,19 +473,38 @@
   }
   var firstFrame = false;
   // No WebGL2 / Worker, a crashed worker, a lost context or no frame in time: show the plain headline.
-  function fieldFailed() { root.classList.remove("has-field"); root.classList.add("no-field"); if (field) field.setVisible(false); }
+  // The network could not run at all: show the plain headline instead.
+  function fieldFailed(why) {
+    root.classList.remove("has-field"); root.classList.add("no-field");
+    if (field) field.setVisible(false);
+    showStatus(why);
+  }
+  // ?debug shows what the field is running on (renderer, trainer and any fallbacks).
+  var DEBUG = /[?&]debug\b/.test(location.search);
+  function showStatus(extra) {
+    if (!DEBUG) return;
+    var s = window.GUNR_FIELD_STATUS || {}, note = $(".hud-note");
+    var msg = "renderer: " + (s.renderer || "none") + " · trainer: " + (s.trainer || "none") +
+      ((s.notes && s.notes.length) ? " · " + s.notes.join(" · ") : "") + (extra ? " · " + extra : "");
+    if (note) { note.textContent = msg; note.style.display = "block"; }
+    var box = $("#hud"); if (box && root.classList.contains("no-field")) { box.style.display = "block"; box.style.opacity = "1"; }
+    if (window.console) console.info("[field] " + msg);
+  }
   function startField() {
     var canvas = $("#field");
     field = window.GUNR_FIELD ? GUNR_FIELD.create(canvas, {
       motion: MOTION, coarse: small(), onStats: onStats, onFail: fieldFailed,
+      onStatus: function () { showStatus(); },
       onReady: function (m) {
         hud.params.textContent = m.params.toLocaleString("en-US");
         var fp = $("#foot-params"); if (fp) fp.textContent = m.params.toLocaleString("en-US") + "-weight";
       }
     }) : null;
-    if (!field) { fieldFailed(); return; }
-    // the real <h1> stays visible until the first frame arrives (or for good if none does)
-    setTimeout(function () { if (!firstFrame) fieldFailed(); }, 6000);
+    if (!field) { fieldFailed("could not start"); return; }
+    showStatus();
+    // The real <h1> stays visible until the first frame arrives. If none has come
+    // after a while, show the plain headline; a late frame still brings the field back.
+    setTimeout(function () { if (!firstFrame) fieldFailed("no frame yet"); }, 9000);
     field.setTheme(fieldTheme(), true);
     activeWin = wins[0] || null;
     applyTarget();
@@ -422,12 +521,14 @@
       if (!w) { input.focus(); return; }
       var parts = w.split(" ");
       custom = parts.length > 2 ? [parts[0], parts.slice(1).join(" ")] : parts;
+      customDrawing = null;
       reset.hidden = false; input.blur();
       activeWin = wins[0]; applyTarget();
       toast("Learning “" + w + "” …");
       if (window.scrollY > 40) scrollToEl(doc.body, 0);
     });
-    if (reset) reset.addEventListener("click", function () { custom = null; reset.hidden = true; input.value = ""; applyTarget(); });
+    if (reset) reset.addEventListener("click", function () { custom = null; customDrawing = null; reset.hidden = true; input.value = ""; applyTarget(); });
+    bindSketch(reset);
     var coord = $("#hero-coord"), cq = 0;
     if (coord && !COARSE) window.addEventListener("pointermove", function (e) {
       if (cq || !field) return;

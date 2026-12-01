@@ -1,7 +1,9 @@
 /* =============================================================================
- * GUNR.DEV — field/worker.js
+ * GUNR.DEV — field/trainer.js
  * -----------------------------------------------------------------------------
- * Trains a small neural field  f(x, y) -> height  off the main thread.
+ * Trains a small neural field  f(x, y) -> height. Runs as a Web Worker; if a
+ * browser or extension blocks workers it is loaded as a plain script and runs
+ * on the page in short slices instead (window.GUNR_TRAINER).
  *
  *   model   multi-resolution feature grids (L levels, 2 features each, bilinear)
  *           -> MLP (2L -> H leaky-ReLU -> 1)
@@ -16,7 +18,15 @@
  *                pause · resume
  * Messages out:  ready {params} · field {buf, w, h, step, loss, sps, state}
  * ========================================================================== */
+(function () {
 "use strict";
+var IS_WORKER = typeof importScripts === "function";
+// Send a message to the page: postMessage in a worker, an async callback otherwise.
+function emit(m, transfer) {
+  if (IS_WORKER) { postMessage(m, transfer); return; }
+  var cb = window.GUNR_TRAINER && window.GUNR_TRAINER.onmessage;
+  if (cb) setTimeout(function () { cb({ data: m }); }, 0);
+}
 
 var C = null;                 // config from the page
 var L = 0, F = 2, H = 16, IN = 0;
@@ -100,7 +110,7 @@ function init(cfg) {
 
   step = 0; since = 0; adamT = 0; lossEma = 0.2; lossRef = 1; state = "idle";
   target = null; edge = null;
-  postMessage({ type: "ready", params: NP, levels: L, hidden: H });
+  emit({ type: "ready", params: NP, levels: L, hidden: H });
 }
 
 function trainStep(lr) {
@@ -338,14 +348,15 @@ function post(src) {
   blurPass(rawF, tmpF, tw, th, true); blurPass(tmpF, sm, tw, th, false);
   blurPass(sm, tmpF, tw, th, true); blurPass(tmpF, sm, tw, th, false);
   for (i = 0; i < n; i++) { buf[i * 2] = rawF[i]; buf[i * 2 + 1] = sm[i]; }
-  postMessage({ type: "field", buf: buf, w: tw, h: th, step: step, loss: lossEma, sps: sps, state: state }, [buf.buffer]);
+  emit({ type: "field", buf: buf, w: tw, h: th, step: step, loss: lossEma, sps: sps, state: state }, [buf.buffer]);
 }
 function loop() {
   timer = 0;
   if (!running || !target) return;
   var t0 = performance.now();
   if (state === "training") {
-    var maxN = C.instant ? 60 : (C.stepsPerFrame || 3) * (since > 140 ? 2 : 1), budget = C.instant ? 26 : 15, n = 0;
+    var base = C.budget || 15;    // ms of training per slice (smaller on the page thread)
+    var maxN = C.instant ? 60 : (C.stepsPerFrame || 3) * (since > 140 ? 2 : 1), budget = C.instant ? base * 1.7 : base, n = 0;
     while (n < maxN && performance.now() - t0 < budget) {
       var lr = Math.max(0.0022, 0.014 * Math.pow(0.5, since / 320)) * Math.min(1, (step + 4) / 40);
       var ls = trainStep(lr);
@@ -363,19 +374,23 @@ function loop() {
     if (now - spsT > 500) { sps = spsN * 1000 / (now - spsT); spsN = 0; spsT = now; }
     if (C.instant && state !== "idle") { timer = setTimeout(loop, 0); return; }
   }
-  post();
-  if (state === "training") timer = setTimeout(loop, Math.max(0, 33 - (performance.now() - t0)));
+  // On the page thread a full field evaluation is the expensive part: send fewer.
+  var tNow = performance.now();
+  if (!C.postEvery || state !== "training" || tNow - lastPost >= C.postEvery) { post(); lastPost = tNow; }
+  if (state === "training") timer = setTimeout(loop, Math.max(0, (C.tick || 33) - (performance.now() - t0)));
 }
+var lastPost = 0;
 function kick() { if (!timer && running && target) timer = setTimeout(loop, 0); }
 
-onmessage = function (ev) {
-  var m = ev.data;
+function handle(m) {
   if (m.type === "init") { if (timer) { clearTimeout(timer); timer = 0; } init(m.cfg); }
   else if (m.type === "mask") { if (C && m.gw === tw && m.gh === th) setMask(m); }
   else if (m.type === "perturb") perturb(m.amount || 1);
   else if (m.type === "pause") { running = false; if (timer) { clearTimeout(timer); timer = 0; } }
   else if (m.type === "resume") { running = true; spsT = 0; spsN = 0; kick(); }
-};
+}
+if (IS_WORKER) self.onmessage = function (ev) { handle(ev.data); };
+else window.GUNR_TRAINER = { post: function (m) { setTimeout(function () { handle(m); }, 0); }, onmessage: null };
 
 // Light 3x3 smoothing of the raw output: steadies the glyph shoreline without moving it.
 function soften(src, dst, w, h) {
@@ -388,3 +403,4 @@ function soften(src, dst, w, h) {
     }
   }
 }
+})();

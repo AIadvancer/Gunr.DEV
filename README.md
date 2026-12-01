@@ -62,8 +62,10 @@ index.html            page shell (sections are filled from content.js)
 css/site.css          all styles, two themes: ink (dark) and paper (light)
 js/content.js         YOUR CONTENT — the only file you normally edit
 js/site.js            renders sections, buttons, scroll motion, theme switch
-js/field/worker.js    the neural field trainer (feature grids + MLP, Adam) in a Web Worker
-js/field/field.js     turns text into a training target and draws the field with WebGL2
+js/field/trainer.js   the neural field trainer (feature grids + MLP, Adam): Web Worker or on-page
+js/assistant.js       gunr-gpt, the offline Q&A engine (shared with /v3/)
+js/chat.js, css/chat.css   the gunr-gpt chat window
+js/field/field.js     turns text or a sketch into a target; draws with WebGL2 or a 2D canvas
 js/vcard.js, qr.js    "Save contact" (.vcf) and QR code helpers
 card.html, css/print.css   printable business cards, stickers and QR poster
 404.html              not-found page
@@ -81,8 +83,25 @@ serve.ps1             local preview server
   the page never stutters. It stops when the loss plateaus and resumes when the target changes.
 - **Drawing:** a WebGL2 fragment shader samples the field and draws contour lines, the filled letters, an
   inline contour, relief shading and a hill under the pointer.
-- **Fallbacks:** without WebGL2 or Web Workers the hero shows the name as normal text. With reduced motion
-  the network trains before it is shown and the contours hold still.
+- **Fallbacks, so it shows up everywhere:**
+  - No WebGL2 (turned off, or a privacy browser): the same picture is computed on the CPU and drawn on a
+    plain 2D canvas (no drifting lines or pointer hill).
+  - Web Workers blocked (some extensions do this) or silent for 3.5 s: `js/field/trainer.js` is loaded as a
+    normal script and trains on the page in short slices, on a smaller grid.
+  - Only if both the 2D canvas and the trainer script are unavailable does the hero show plain text.
+  - With reduced motion the network trains before it is shown and the contours hold still.
+- **Debugging:** add `?debug` to the URL to see which renderer and trainer are running (and why) in the
+  training panel and the console. `?force=2d`, `?force=page` or `?force=2d,page` try the fallbacks on any
+  machine.
+
+## AI features for visitors
+
+- **Scramble it:** adds noise to the network's weights; it re-learns from there.
+- **Teach it your name:** type a word and the network learns it instead.
+- **Draw something:** sketch on the page, press "Learn it", and the network learns the drawing.
+- **Ask gunr-gpt:** a small chat assistant (`js/assistant.js` + `js/chat.js`) that answers questions about
+  you from `js/content.js` only. It runs in the browser, is labelled as not a real LLM, and offers buttons
+  that jump to the right section. Link straight to it with `https://gunr.dev/#ask`.
 
 ## Themes and motion
 
