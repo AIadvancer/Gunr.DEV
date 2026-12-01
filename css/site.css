@@ -522,3 +522,20 @@ a.row-v:hover { color: var(--accent-text); }
 .hero { min-height: 100vh; min-height: 100svh; }
 .chapter { height: 92vh; height: 92svh; }
 @media (max-width: 859px) { .chapter { height: 78vh; height: 78svh; } }
+
+/* ---- sketch pad ("Draw something") ----------------------------------------- */
+.sketch { position: fixed; inset: 0; height: 100vh; height: 100lvh; z-index: 70; cursor: crosshair;
+  background: color-mix(in srgb, var(--bg) 35%, transparent); }
+.sketch canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+.sketch-hint { position: absolute; left: 50%; top: calc(var(--top-h) + .5rem); transform: translateX(-50%); padding: .55rem .9rem;
+  border-radius: 999px; background: var(--fg); color: var(--bg); pointer-events: none; white-space: nowrap; }
+.sketch-bar { position: absolute; left: 50%; bottom: calc(1.2rem + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; gap: .5rem; padding: .45rem; border-radius: 999px; border: 1px solid var(--line-2);
+  background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.sketch-bar .btn[disabled] { opacity: .45; cursor: not-allowed; }
+.is-sketching .gpt-launcher, .is-sketching .dock { visibility: hidden; }
+
+/* ---- plain headline when the network can't run ------------------------------ */
+.no-field .hero-name { margin: calc(var(--top-h) + 2.6rem) 0 0; font-size: clamp(3.6rem, 15vw, 13rem); }
+.no-field .hero-foot { margin-top: clamp(2rem, 8vh, 5rem); }
+.chip--ai { border-color: color-mix(in srgb, var(--accent) 60%, var(--line-2)); color: var(--accent-text); }

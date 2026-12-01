@@ -1,0 +1,130 @@
+/* =============================================================================
+ * GUNR.DEV — chat.css  (gunr-gpt launcher + panel). Tokens only; all classes gpt-*
+ * ========================================================================== */
+
+/* ---- Launcher ---- */
+.gpt-launcher {
+  position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 45;
+  display: inline-flex; align-items: center; gap: .55rem;
+  min-height: 46px; padding: 0 1.15rem 0 1rem; border-radius: 999px;
+  background: var(--fg); color: var(--bg);
+  font: 600 .9rem/1 var(--sans); letter-spacing: .01em;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+  opacity: 0; transform: translateY(14px); visibility: hidden;
+  transition: opacity .35s var(--ease), transform .35s var(--ease), visibility 0s linear .35s;
+}
+.gpt-launcher.gpt-show {
+  opacity: 1; transform: none; visibility: visible;
+  transition: opacity .35s var(--ease), transform .35s var(--ease), visibility 0s;
+}
+.gpt-launcher .gpt-spark { color: var(--accent); flex: none; }
+.gpt-launcher:hover { transform: translateY(-2px); }
+.gpt-launcher:active { transform: scale(.97); }
+
+/* ---- Panel (desktop card) ---- */
+.gpt-panel {
+  position: fixed; right: 1.25rem; bottom: 5rem; z-index: 45;
+  width: 380px; max-width: calc(100vw - 2.5rem);
+  max-height: min(640px, 80vh); height: min(640px, 80vh);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--bg-2); color: var(--fg);
+  border: 1px solid var(--line-2); border-radius: 16px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .45);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  animation: gpt-in .28s var(--ease);
+}
+.gpt-panel[hidden] { display: none; }
+@keyframes gpt-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+
+.gpt-head {
+  display: flex; align-items: flex-start; gap: .65rem;
+  padding: .9rem 1rem .8rem; border-bottom: 1px solid var(--line);
+}
+.gpt-head .gpt-spark { color: var(--accent-text); margin-top: .2rem; flex: none; }
+.gpt-titles { flex: 1; min-width: 0; }
+.gpt-title { font: 600 1rem/1.2 var(--sans); }
+.gpt-label { margin-top: .25rem; font: 400 .68rem/1.4 var(--mono); color: var(--fg-3); }
+.gpt-close {
+  flex: none; width: 36px; height: 36px; margin: -.3rem -.4rem 0 0; border-radius: 999px;
+  font-size: 1.6rem; line-height: 1; color: var(--fg-2);
+}
+.gpt-close:hover { color: var(--fg); background: var(--bg-3); }
+
+/* ---- Log & bubbles ---- */
+.gpt-log {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding: 1rem; display: flex; flex-direction: column; gap: .7rem;
+}
+.gpt-msg { display: flex; flex-direction: column; max-width: 88%; gap: .4rem; }
+.gpt-msg-user { align-self: flex-end; align-items: flex-end; }
+.gpt-msg-bot { align-self: flex-start; align-items: flex-start; }
+.gpt-bubble {
+  padding: .6rem .85rem; border-radius: 14px; font: 400 .92rem/1.5 var(--sans);
+  overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.gpt-msg-user .gpt-bubble { background: var(--bg-3); color: var(--fg); border-bottom-right-radius: 4px; }
+.gpt-msg-bot .gpt-bubble { background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.gpt-note { font: 400 .72rem/1.4 var(--mono); color: var(--fg-3); padding: 0 .2rem; }
+
+/* Typing indicator */
+.gpt-typing { display: inline-flex; gap: .3rem; padding: .8rem .9rem; }
+.gpt-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fg-3); animation: gpt-blink 1s infinite ease-in-out; }
+.gpt-dot:nth-child(2) { animation-delay: .15s; }
+.gpt-dot:nth-child(3) { animation-delay: .3s; }
+@keyframes gpt-blink { 0%, 80%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+
+/* ---- Chips ---- */
+.gpt-suggest, .gpt-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.gpt-suggest { padding: 0 1rem .75rem; }
+.gpt-suggest[hidden] { display: none; }
+.gpt-chip {
+  display: inline-flex; align-items: center; min-height: 32px; padding: .3rem .75rem;
+  border: 1px solid var(--line-2); border-radius: 999px; background: transparent; color: var(--fg-2);
+  font: 400 .74rem/1.2 var(--mono); text-align: left;
+  transition: color .2s, border-color .2s, background-color .2s;
+}
+.gpt-chip:hover { color: var(--accent-text); border-color: var(--accent-text); }
+.gpt-act { color: var(--fg); }
+
+/* ---- Form ---- */
+.gpt-form { display: flex; gap: .5rem; padding: .75rem 1rem 1rem; border-top: 1px solid var(--line); }
+.gpt-input {
+  flex: 1; min-width: 0; min-height: 44px; padding: 0 .9rem; border-radius: 999px;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--line-2);
+  font-family: var(--sans); font-size: 1rem;
+}
+.gpt-input::placeholder { color: var(--fg-3); }
+.gpt-input:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 1px; }
+.gpt-send {
+  flex: none; min-height: 44px; padding: 0 1.1rem; border-radius: 999px;
+  background: var(--accent); color: var(--on-accent); font: 600 .88rem/1 var(--sans);
+}
+.gpt-send:disabled { opacity: .5; cursor: default; }
+.gpt-log:focus-visible { outline-offset: -3px; }
+
+/* ---- Phones: launcher above the dock, panel as bottom sheet ---- */
+@media (max-width: 859px) {
+  .gpt-launcher { right: 1rem; bottom: calc(5.2rem + env(safe-area-inset-bottom)); }
+  .gpt-panel {
+    left: 0; right: 0; bottom: 0; width: 100%; max-width: none;
+    height: 85vh; max-height: 85vh; height: 85dvh; max-height: 85dvh;
+    border-radius: 16px 16px 0 0; border-bottom: 0;
+    background: var(--bg-2); -webkit-backdrop-filter: none; backdrop-filter: none;
+    animation-name: gpt-up;
+  }
+  .gpt-form { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+  .gpt-input { font-size: 16px; }
+  html.gpt-open .gpt-launcher { visibility: hidden; }
+}
+@keyframes gpt-up { from { transform: translateY(100%); } to { transform: none; } }
+
+/* ---- Reduced motion ---- */
+html.no-motion .gpt-launcher, html.no-motion .gpt-launcher.gpt-show,
+html.no-motion .gpt-panel, html.no-motion .gpt-chip, html.no-motion .gpt-dot {
+  transition: none; animation: none;
+}
+html.no-motion .gpt-launcher:hover, html.no-motion .gpt-launcher:active { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .gpt-launcher, .gpt-launcher.gpt-show, .gpt-panel, .gpt-chip, .gpt-dot { transition: none; animation: none; }
+  .gpt-launcher:hover, .gpt-launcher:active { transform: none; }
+}
