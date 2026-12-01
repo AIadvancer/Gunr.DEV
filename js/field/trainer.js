@@ -383,7 +383,8 @@ var lastPost = 0;
 function kick() { if (!timer && running && target) timer = setTimeout(loop, 0); }
 
 function handle(m) {
-  if (m.type === "init") { if (timer) { clearTimeout(timer); timer = 0; } init(m.cfg); }
+  if (m.type === "hello") emit({ type: "hello" });   // liveness check, answered before any setup
+  else if (m.type === "init") { if (timer) { clearTimeout(timer); timer = 0; } init(m.cfg); }
   else if (m.type === "mask") { if (C && m.gw === tw && m.gh === th) setMask(m); }
   else if (m.type === "perturb") perturb(m.amount || 1);
   else if (m.type === "pause") { running = false; if (timer) { clearTimeout(timer); timer = 0; } }

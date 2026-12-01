@@ -308,6 +308,7 @@
     function send(m, transfer) { if (trainer) trainer.post(m, transfer); }
     function onTrainer(ev) {
       var m = ev.data;
+      if (m.type === "hello") { readySeen = true; clearTimeout(readyT); return; }
       if (m.type === "ready") {
         readySeen = true; clearTimeout(readyT);
         stats.params = m.params;
@@ -362,13 +363,14 @@
         startPage("the Web Worker stopped with an error");
       };
       trainer = { post: function (m, t) { w.postMessage(m, t); } };
+      w.postMessage({ type: "hello" });
       status.trainer = "worker";
       // Some blockers swallow worker scripts without an error event.
       readyT = setTimeout(function () {
         if (readySeen) return;
         try { w.terminate(); } catch (x) { /* ignore */ }
         startPage("the Web Worker never answered");
-      }, 3500);
+      }, 6000);
     }
 
     /* ---- words or a drawing -> mask ---------------------------------------- */
@@ -423,9 +425,14 @@
     }
 
     /* ---- sizing ------------------------------------------------------------ */
+    var sizeTries = 0;
     function resize() {
       var r = canvas.getBoundingClientRect(), cw = r.width, ch = r.height;
-      if (cw < 2 || ch < 2) return;                  // not laid out yet
+      if (cw < 2 || ch < 2) {                       // not laid out (or hidden) yet: try again shortly
+        if (sizeTries++ < 40) setTimeout(resize, 250);
+        return;
+      }
+      sizeTries = 0;
       R.size(cw, ch);
       var asp = cw / ch;
       if (trainer && (!grid || Math.abs(asp / grid.asp - 1) > 0.08)) {
