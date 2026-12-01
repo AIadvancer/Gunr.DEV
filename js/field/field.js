@@ -353,6 +353,7 @@
     };
     this.heightAt = function (u, v) {
       if (!lastBuf || !grid) return null;
+      u = (u - 0.5) / zoom + 0.5; v = (v - centerY) / zoom + centerY;   // screen -> field, as the shader does
       var x = Math.min(grid.gw - 1, Math.max(0, Math.floor(u * grid.gw)));
       var y = Math.min(grid.gh - 1, Math.max(0, Math.floor(v * grid.gh)));
       return lastBuf[(y * grid.gw + x) * 2];

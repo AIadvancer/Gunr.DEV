@@ -41,7 +41,8 @@
     share: '<circle cx="18" cy="5.500" r="2.500"/><circle cx="6" cy="12" r="2.500"/><circle cx="18" cy="18.500" r="2.500"/><path d="m8.200 10.800 7.600-4M8.200 13.200l7.600 4"/>',
     qr: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2"/>',
     print: '<path d="M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/>',
-    arrow: '<path d="M7 17 17 7M9 7h8v8"/>'
+    arrow: '<path d="M7 17 17 7M9 7h8v8"/>',
+    lock: '<rect x="5" y="10.500" width="14" height="10" rx="2.500"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/>'
   };
   function icon(n) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[n] || ICON.link) + "</svg>"; }
   function btn(o, cls) {
@@ -127,10 +128,14 @@
     if (li) a.push({ href: li.url, label: li.label || "Link", icon: li.icon, ext: true });
     return a;
   }
+  function skillGroups() { return arr(P.skills).map(function (g) { return g && g.group; }).filter(isSet); }
   function renderHero() {
-    var k = [P.title, P.company].filter(isSet).join(" · ");
-    if (k) $("#hero-kicker").textContent = k;
-    if (isSet(P.tagline)) $("#hero-tag").textContent = P.tagline;
+    // The hero leads with the current job; the focus areas sit in the kicker.
+    var groups = skillGroups(), role = isSet(P.title) ? String(P.title) : "", co = isSet(P.company) ? String(P.company) : "";
+    $("#hero-kicker").textContent = groups.length ? groups.join(" · ") : co;
+    if (role) $("#hero-tag").innerHTML = "<em>" + esc(role) + "</em>" + (co ? " at " + esc(co) : "") + ".";
+    else if (isSet(P.tagline)) $("#hero-tag").textContent = P.tagline;
+    $("#hero-now").hidden = !role;
     $("#hero-name").textContent = NAME;
     var acts = contactActions();
     $("#hero-actions").innerHTML = acts.map(function (a) { return btn(a); }).join("");
@@ -153,7 +158,7 @@
     if (isSet(P.title)) rows.push(["Role", esc(P.title)]);
     if (isSet(P.company)) rows.push(["Company", esc(P.company) + (isSet(P.companyNote) ? "<small>" + esc(P.companyNote) + "</small>" : "")]);
     if (isSet(P.location)) rows.push(["Based in", esc(P.location)]);
-    var groups = arr(P.skills).map(function (g) { return g && g.group; }).filter(isSet);
+    var groups = skillGroups();
     if (groups.length) rows.push(["Focus", esc(groups.join(" · "))]);
     if (isSet(P.handle)) rows.push(["Handle", esc(P.handle)]);
     var h = "";
@@ -180,14 +185,16 @@
     if (/^present$/i.test(en)) en = "Present";
     return s && en ? s + " — " + en : s ? "Since " + s : en === "Present" ? "Current" : en;
   }
+  function isNow(e) { return !!(e.current || /^present$/i.test(String(e.end || ""))); }
   function renderWork() {
-    var xp = arr(P.experience).filter(function (e) { return e && (isSet(e.org) || isSet(e.role)); });
-    if (!xp.length) { $("#work").hidden = true; return; }
+    var all = arr(P.experience).filter(function (e) { return e && (isSet(e.org) || isSet(e.role)); });
+    if (!all.length) { $("#work").hidden = true; return; }
+    // Past roles first, current ones last: the climb ends at today's job.
+    var xp = all.filter(function (e) { return !isNow(e); }).concat(all.filter(isNow));
     var n = xp.length, W = 1000, Hh = 300;
-    // elevation = 1 - loss; fall back to an even climb when a role has no loss value
     var pts = xp.map(function (e, i) {
-      var el = typeof e.loss === "number" ? clamp(1 - e.loss, 0.05, 1) : (i + 1) / (n + 0.5);
-      return { x: n === 1 ? W * 0.6 : 90 + i * (W - 200) / (n - 1), y: Hh - 26 - el * (Hh - 70), el: el };
+      var el = n === 1 ? 0.82 : 0.24 + 0.7 * i / (n - 1);
+      return { x: n === 1 ? W * 0.6 : 90 + i * (W - 200) / (n - 1), y: Hh - 26 - el * (Hh - 70), el: el, now: isNow(e) };
     });
     var d = "M0," + (Hh - 14), px = 0, py = Hh - 14;
     pts.forEach(function (p) { var mx = (px + p.x) / 2; d += " C" + mx + "," + py + " " + mx + "," + p.y + " " + p.x + "," + p.y; px = p.x; py = p.y; });
@@ -201,13 +208,19 @@
     h += '<path class="trail-area" fill="url(#hatch)" d="' + d + " L" + W + "," + Hh + " L0," + Hh + ' Z"/>';
     h += '<path class="trail-line" d="' + d + '"/></svg>';
     h += grid.map(function (g) { return '<span class="trail-y" style="top:' + (g.y / Hh * 100) + '%">' + num(g.g, 2) + "</span>"; }).join("");
-    h += pts.map(function (p, i) { return '<span class="way" data-way="' + i + '" style="left:' + (p.x / W * 100) + "%;top:" + (p.y / Hh * 100) + '%">' + (i < 9 ? "0" : "") + (i + 1) + "</span>"; }).join("");
+    h += pts.map(function (p, i) {
+      return '<span class="way' + (p.now ? " way--now" : "") + '" data-way="' + i + '" style="left:' + (p.x / W * 100) + "%;top:" + (p.y / Hh * 100) + '%">' +
+        (i < 9 ? "0" : "") + (i + 1) + (p.now ? '<b class="way-flag">Now</b>' : "") + "</span>";
+    }).join("");
     h += '<span class="hiker" aria-hidden="true"></span></div>';
-    h += '<div class="trail-cap"><span class="label">elevation = 1 − loss</span><span class="label">' + n + " waypoint" + (n === 1 ? "" : "s") + "</span></div></div>";
+    var cur = xp.filter(isNow)[0];
+    h += '<div class="trail-cap"><span class="label">Elevation gained</span><span class="label">' +
+      (cur && isSet(cur.role) ? "Summit: " + esc(cur.role) : n + " waypoint" + (n === 1 ? "" : "s")) + "</span></div></div>";
 
     h += '<ol class="camps" style="--cols:' + Math.min(n, 3) + '">' + xp.map(function (e, i) {
-      var hl = arr(e.highlights).filter(isSet), sp = span(e);
-      return '<li class="camp" data-camp="' + i + '"><div class="camp-top"><span class="label">Waypoint ' + (i < 9 ? "0" : "") + (i + 1) + '</span><span class="label">' + esc(sp) + "</span></div>" +
+      var hl = arr(e.highlights).filter(isSet), sp = span(e), now = isNow(e);
+      return '<li class="camp' + (now ? " is-now" : "") + '" data-camp="' + i + '"><div class="camp-top"><span class="label">' +
+        (now ? '<i class="dot" aria-hidden="true"></i>Current role' : "Waypoint " + (i < 9 ? "0" : "") + (i + 1)) + '</span><span class="label">' + esc(sp) + "</span></div>" +
         (isSet(e.org) ? '<h3 class="camp-org">' + esc(e.org) + "</h3>" : "") +
         (isSet(e.role) ? '<p class="camp-role">' + esc(e.role) + "</p>" : "") +
         (isSet(e.summary) ? '<p class="camp-sum">' + esc(e.summary) + "</p>" : "") +
@@ -264,7 +277,8 @@
     });
   }
   function renderResearch() {
-    var rs = arr(P.research).filter(Boolean);
+    // Only finished write-ups are shown; the section stays hidden until there is one.
+    var rs = arr(P.research).filter(function (r) { return r && isSet(r.title); });
     if (!rs.length) { $("#research").hidden = true; return; }
     $("#research-body").innerHTML = '<div class="notes">' + rs.map(function (r, i) {
       var live = isSet(r.title), tags = arr(r.tags).filter(isSet);
@@ -282,6 +296,11 @@
     var rows = [];
     if (isSet(P.email)) rows.push('<li class="row"><span class="label row-k">Email</span><a class="row-v" href="mailto:' + esc(String(P.email).trim()) + '">' + esc(String(P.email).trim()) + '</a><button type="button" class="chip" data-act="copy-email">Copy</button></li>');
     if (TEL) rows.push('<li class="row"><span class="label row-k">Phone</span><a class="row-v" href="' + esc(TEL) + '">' + esc(P.phone) + '</a><button type="button" class="chip" data-act="copy-phone">Copy</button></li>');
+    // While direct details are private, say so instead of leaving a gap.
+    if (!isSet(P.email) && !TEL && isSet(P.privateNote)) {
+      rows.push('<li class="row row--private"><span class="label row-k">Direct</span><span class="row-v">' + esc(P.privateNote) +
+        '</span><span class="lock" title="Private for now">' + icon("lock") + "</span></li>");
+    }
     LINKS.forEach(function (l) {
       rows.push('<li class="row"><span class="label row-k">' + esc(l.label || "Link") + '</span><a class="row-v" href="' + esc(l.url) + '" target="_blank" rel="noopener">' +
         esc(String(l.url).replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")) + '</a><span class="chip" aria-hidden="true">↗</span></li>');
@@ -489,6 +508,9 @@
     renderHero(); renderAbout(); renderWork(); renderSkills(); renderResearch(); renderContact();
     doc.title = NAME + (isSet(P.title) ? " — " + P.title : "");
 
+    // The window above Experience learns the active role's word (e.g. "HEAD OF IT").
+    var rc = $("[data-role-chapter]");
+    if (rc && isSet(P.roleChapter)) rc.setAttribute("data-field", String(P.roleChapter).toUpperCase().slice(0, 14));
     wins = $$("[data-field]"); scrubs = $$("[data-scrub]"); liveEls = $$(".live-loss");
     navLinks = $$(".top-nav a"); secs = $$("main section[id]").filter(function (s) { return s.id !== "hero"; });
 

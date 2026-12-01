@@ -481,3 +481,44 @@ a.row-v:hover { color: var(--accent-text); }
 /* reduced motion: no decorative movement at all */
 .no-motion .icon-btn:hover { transform: none; }
 .no-motion .scale i, .no-motion .ridge path, .no-motion .dock { transition-duration: .001s !important; transition-delay: 0s !important; }
+
+/* ---- role highlight + privacy (Dec 2026) ----------------------------------- */
+.hero-now { display: inline-flex; align-items: center; gap: .55rem; margin-bottom: .7rem; color: var(--fg-2); }
+.hero-now .dot, .camp.is-now .dot { background: #58c98b; box-shadow: 0 0 0 0 rgba(88, 201, 139, .6); }
+.motion .hero-now .dot, .motion .camp.is-now .dot { animation: ping-g 1.8s ease-out infinite; }
+@keyframes ping-g { to { box-shadow: 0 0 0 .45rem rgba(88, 201, 139, 0); } }
+.hero-tag em { color: var(--accent-text); }
+.hero-tag { font-size: clamp(1.75rem, 3.4vw, 2.8rem); }
+
+/* career climb: the current job is the summit */
+.way--now { width: 2.1rem; height: 2.1rem; margin: -1.05rem 0 0 -1.05rem; border-color: var(--accent); color: var(--accent-text); }
+.way--now.on { color: var(--on-accent); }
+.way-flag {
+  position: absolute; bottom: calc(100% + .45rem); left: 50%; transform: translateX(-50%);
+  padding: .3rem .5rem; border-radius: 999px; background: var(--fg); color: var(--bg);
+  font: 500 .6rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap;
+}
+.camp.is-now { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background:
+  linear-gradient(160deg, color-mix(in srgb, var(--accent) 9%, var(--bg-2)) 0%, var(--bg-2) 55%); }
+.camp.is-now .camp-top .label:first-child { display: inline-flex; align-items: center; gap: .5rem; color: var(--fg); }
+.camp.is-now .camp-role { color: var(--accent-text); font-size: 1.5rem; }
+.motion .camp.is-now:not(.on) { opacity: .6; }
+
+/* contact while direct details are private */
+.row--private .row-v { color: var(--fg-2); font-style: italic; }
+.lock { display: inline-grid; place-items: center; width: 2.1rem; height: 2.1rem; border: 1px dashed var(--line-2); border-radius: 50%; color: var(--fg-2); }
+.lock svg { width: 1rem; height: 1rem; }
+
+/* phones: hero buttons share the row they're on, however many there are */
+@media (max-width: 859px) {
+  .hero .actions { display: flex; flex-wrap: wrap; }
+  .hero .actions .btn { flex: 1 1 0; min-width: 0; }
+  .hero .actions .btn--primary { flex-basis: 100%; }
+  .hero-now { margin-bottom: .45rem; }
+}
+
+/* older iOS (< 15.4) has no svh/lvh: fall back to vh first */
+.field { height: 100vh; height: 100lvh; }
+.hero { min-height: 100vh; min-height: 100svh; }
+.chapter { height: 92vh; height: 92svh; }
+@media (max-width: 859px) { .chapter { height: 78vh; height: 78svh; } }

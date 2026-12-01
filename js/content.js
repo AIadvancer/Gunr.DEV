@@ -28,16 +28,57 @@ window.PROFILE = {
 
   handle: "GUNR",
   name: { first: "Gunnar", last: "Patterson" },
-  title: "IT Specialist",
-  company: "Moorhead Holdings",
-  companyNote: "formerly Moorhead Brothers",
 
-  /* One line under the name in the hero. */
-  tagline: "Keeping infrastructure up and models learning.",
+  /* ---------------------------------------------------------------------------
+   * WHICH JOB THE SITE LEADS WITH
+   * Pick one of the presets in `roles` below. To go back to the earlier
+   * wording, change "head-of-it" to "it-specialist". That is the only edit;
+   * the title, company, About intro, Experience card and the word the network
+   * learns above Experience all follow it.
+   * (Also update the lines marked ROLE in index.html, which search engines
+   *  and link previews read.)
+   * ------------------------------------------------------------------------- */
+  activeRole: "head-of-it",
+
+  roles: {
+    "head-of-it": {
+      title: "Head of IT",
+      company: "Moorhead Holdings LLC",
+      companyNote: "formerly Moorhead Brothers",
+      /* First paragraph of the About section. [[REVIEW: confirm this describes your role.]] */
+      intro: "I'm Gunnar J. Patterson, Head of IT at Moorhead Holdings LLC, the company formerly known as Moorhead Brothers. I lead the technology the business runs on: the network, the systems, the security and the support that keeps everyone working.",
+      /* How the current job reads on the Experience timeline. */
+      summary: "Leading IT for the company and carrying the environment through the move from Moorhead Brothers to Moorhead Holdings LLC.",
+      /* The word the neural network learns above the Experience section. */
+      chapter: "HEAD OF IT"
+    },
+    "it-specialist": {
+      title: "IT Specialist",
+      company: "Moorhead Holdings",
+      companyNote: "formerly Moorhead Brothers",
+      intro: "I'm Gunnar J. Patterson, an IT Specialist at Moorhead Holdings, the company formerly known as Moorhead Brothers. My day job is the unglamorous work that makes everything else possible: keeping people connected, systems patched, data backed up and the help desk queue moving.",
+      summary: "Same mission, new weights: carrying the IT environment through the transition from Moorhead Brothers to Moorhead Holdings.",
+      chapter: "WORK"
+    }
+  },
+
+  /* ---------------------------------------------------------------------------
+   * PRIVATE DETAILS — what the public site shows
+   * false = hidden everywhere: the page, "Save contact", the printed cards and
+   * the older /v2/ and /v3/ editions. Change one to true to unlock it.
+   * Note: the values themselves still sit in this file, and this file is public
+   * on GitHub. Leave a value blank ("") if it must not be published at all.
+   * ------------------------------------------------------------------------- */
+  show: { email: false, phone: false, location: false },
+  /* Shown in the Contact section while email and phone are hidden. */
+  privateNote: "Phone and email are shared in person.",
 
   location: "Blacksburg, South Carolina",
   email: "jakepatterson@moorheadbros.com",
   phone: "+1 864 737 2456", // any format, e.g. "+1 555 123 4567" — used for tel: links and the vCard
+
+  /* One line under the name in the hero. */
+  tagline: "Keeping infrastructure up and models learning.",
 
   /* Social / profile links. `icon` is one of: linkedin, github, huggingface,
      x, mail, web. Entries whose url still contains "[[" are hidden. */
@@ -47,10 +88,10 @@ window.PROFILE = {
     { label: "Hugging Face", url: "[[https://huggingface.co/your-username]]", icon: "huggingface" }
   ],
 
-  /* About section — one string per paragraph.
-     [[REVIEW: paragraphs 1–2 are a starting draft; confirm the duties and research interests match you.]] */
+  /* About section — one string per paragraph. The first paragraph comes from the
+     active role preset above (its `intro`).
+     [[REVIEW: confirm the research interests below match you.]] */
   bio: [
-    "I'm Gunnar J. Patterson, an IT Specialist at Moorhead Holdings, the company formerly known as Moorhead Brothers. My day job is the unglamorous work that makes everything else possible: keeping people connected, systems patched, data backed up and the help desk queue moving.",
     "Alongside that I've spent years researching AI — reading papers, training and evaluating models, and building practical tools on top of them. I'm most interested in where the two worlds meet: using machine learning to make real IT operations faster, safer and easier to run.",
     "[[Optional third paragraph — what you're working on right now, or what you'd like to talk about.]]"
   ],
@@ -95,10 +136,12 @@ window.PROFILE = {
     }
   ],
 
-  /* Experience, OLDEST FIRST (rendered as epoch 01, 02, ...).
-     `end: "present"` marks a current role. `event: "fine-tune"` styles an entry
-     as a fine-tune of the previous epoch (used for the company rename).
-     `loss` (0..1, optional) sets the point on the falling loss curve. */
+  /* Experience. The site shows past roles first and current ones (end: "present")
+     last, at the top of the climb.
+     `current: true` marks the job the role preset above writes into (its title,
+     company and summary come from the preset, so leave those three out here).
+     `event: "fine-tune"` tags an entry as the same team under a new name.
+     `loss` (0..1, optional) is only used by the older /v2/ edition. */
   experience: [
     {
       org: "Moorhead Brothers",
@@ -114,11 +157,9 @@ window.PROFILE = {
       loss: 0.78
     },
     {
-      org: "Moorhead Holdings",
-      role: "IT Specialist",
+      current: true,   // title, company and summary come from the active role preset
       start: "[[YYYY]]",
       end: "present",
-      summary: "Same mission, new weights: carrying the IT environment through the transition from Moorhead Brothers to Moorhead Holdings.",
       highlights: [
         "[[Highlight — e.g. Migrated identities, mail and domains to the new organization]]",
         "[[Highlight — e.g. Standardized security baselines across sites]]",
@@ -212,6 +253,31 @@ window.PROFILE = {
     }
   }
 };
+
+/* =============================================================================
+ * Apply the role preset and the privacy switches (no need to edit).
+ * Runs before any page reads PROFILE, so every edition sees the same result.
+ * ========================================================================== */
+(function (P) {
+  var r = P.roles && P.roles[P.activeRole];
+  if (r) {
+    P.title = r.title;
+    P.company = r.company;
+    P.companyNote = r.companyNote;
+    P.roleChapter = r.chapter;
+    if (r.intro) P.bio = [r.intro].concat(P.bio || []);
+    (P.experience || []).forEach(function (e) {
+      if (e && e.current) {
+        e.role = r.title;
+        e.org = r.company;
+        if (r.summary) e.summary = r.summary;
+      }
+    });
+  }
+  // Hidden unless explicitly switched on.
+  var show = P.show || {};
+  ["email", "phone", "location"].forEach(function (k) { if (show[k] !== true) P[k] = ""; });
+})(window.PROFILE);
 
 /* Convenience alias for scripts that only need the URL. */
 window.SITE_URL = window.PROFILE.siteUrl;

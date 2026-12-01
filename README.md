@@ -23,7 +23,27 @@ All personal content lives in **`js/content.js`** (`window.PROFILE`). Edit it an
   out of the copy, so search the file for `[[` to see what is still unfilled.
 - `skills[].items[].level`, `traits[].value` and `experience[].loss` are 0–1 numbers that only drive visuals
   (experience "elevation" is `1 − loss`).
-- Research entries without a real `title` show as "Write-up in progress".
+- Research entries without a real `title` stay hidden; the Research block appears once one has a title.
+
+### Which job the site leads with
+
+`activeRole` near the top of `js/content.js` picks a preset from `roles`:
+
+- `"head-of-it"` (current): Head of IT at Moorhead Holdings LLC.
+- `"it-specialist"`: the earlier IT Specialist wording.
+
+Changing that one word updates the title, company, the first About paragraph, the current Experience card
+and the word the network learns above Experience, on every edition (`/`, `/v2/`, `/v3/`, `card.html`).
+Search engines and link previews read a few static lines in `index.html`; they are marked `ROLE`.
+
+### Private details
+
+`show: { email, phone, location }` in `js/content.js` controls what is published. `false` hides that detail
+everywhere: the page, "Save contact", the printed cards and the older editions. Set one to `true` to unlock
+it. `privateNote` is the line shown in Contact while email and phone are hidden.
+
+The values themselves still sit in `js/content.js`, which is public on GitHub, and earlier commits contain
+them too. Clear a value (`""`) if it must not be readable in the source at all.
 
 ## Preview locally
 
